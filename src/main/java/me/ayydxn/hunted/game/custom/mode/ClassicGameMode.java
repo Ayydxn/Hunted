@@ -6,7 +6,7 @@ import me.ayydxn.hunted.game.HuntedGameState;
 import me.ayydxn.hunted.teams.Teams;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 
 /**
@@ -27,10 +27,13 @@ public class ClassicGameMode extends HuntedGameMode
     {
         super.onStart();
 
-        Component huntersObjectiveMessage = Component.text("Objective: Kill all the survivors before they kill the Ender Dragon!", NamedTextColor.GOLD);
-        Component survivorsObjectiveMessage = Component.text("Objective: Run from the Hunters and kill the Ender Dragon!", NamedTextColor.GOLD);
+        Component huntersObjectiveMessage = Component.text("Objective: Kill all the survivors before they kill the Ender Dragon!", NamedTextColor.GOLD)
+                .decorate(TextDecoration.UNDERLINED);
 
-        // (Ayydxn) Probably better to refer to the game state instead?
+        Component survivorsObjectiveMessage = Component.text("Objective: Run from the Hunters and kill the Ender Dragon!", NamedTextColor.GOLD)
+                .decorate(TextDecoration.UNDERLINED);
+
+        // (Ayydxn) Probably better to refer to the game state instead for the team members?
         for (Player hunter : Teams.HUNTERS.getHandle().getMembers())
             hunter.sendActionBar(huntersObjectiveMessage);
 

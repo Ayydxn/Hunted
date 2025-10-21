@@ -2,6 +2,7 @@ package me.ayydxn.hunted.util;
 
 import com.google.common.collect.Maps;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.mvplugins.multiverse.core.MultiverseCoreApi;
 
 import javax.annotation.Nullable;
@@ -44,7 +45,8 @@ public class LocationSafetyCache
         }
         else
         {
-            boolean isLocationSafe = MultiverseCoreApi.get().getBlockSafety().canSpawnAtLocationSafely(location);
+            boolean isLocationSafe = MultiverseCoreApi.get().getBlockSafety().canSpawnAtLocationSafely(location) &&
+                    location.getWorld().getBlockAt(location).getRelative(0, 1, 0).getType() != Material.WATER;
 
             LOCATION_SAFETY_CACHE.put(location, isLocationSafe);
             CACHE_TIMESTAMPS.put(location, System.currentTimeMillis());

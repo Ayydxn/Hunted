@@ -7,11 +7,14 @@ import com.mojang.brigadier.context.CommandContext;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import me.ayydxn.hunted.commands.base.AbstractHuntedCommand;
+import me.ayydxn.hunted.event.HuntedGameEndEvent;
+import me.ayydxn.hunted.game.GameEndReason;
 import me.ayydxn.hunted.game.GameManager;
 import me.ayydxn.hunted.game.MatchState;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 
 /**
@@ -78,6 +81,10 @@ public class StopGameCommand implements AbstractHuntedCommand
             sender.sendMessage(Component.text("You cannot stop a match of Minecraft Manhunt while one isn't active!", NamedTextColor.RED));
             return -1;
         }
+
+        HuntedGameEndEvent huntedGameEndEvent = new HuntedGameEndEvent(Component.text("The game was ended by a server admin!", NamedTextColor.GOLD)
+                .decorate(TextDecoration.BOLD), GameEndReason.FORCE_CANCELLATION);
+        huntedGameEndEvent.callEvent();
 
         // Actually end the game.
         gameManager.endGame();

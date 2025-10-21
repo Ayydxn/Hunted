@@ -5,6 +5,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import io.papermc.paper.event.packet.PlayerChunkLoadEvent;
 import me.ayydxn.hunted.HuntedPlugin;
+import me.ayydxn.hunted.event.HuntedGameEndEvent;
 import me.ayydxn.hunted.game.config.HuntedMatchSettings;
 import me.ayydxn.hunted.game.world.GameWorld;
 import me.ayydxn.hunted.game.world.TeamSpawnBiomeSelector;
@@ -18,6 +19,7 @@ import me.ayydxn.hunted.util.ServerUtils;
 import me.ayydxn.hunted.util.WorldUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -45,6 +47,7 @@ public class GameManager implements Listener
 {
     private final HuntedPlugin plugin;
     private final TeamManager teamManager;
+    private final GameInitializationProgressBar initializationProgressBar;
     private final Object stateLock = new Object();
 
     // Game state
@@ -68,6 +71,7 @@ public class GameManager implements Listener
     {
         this.plugin = plugin;
         this.teamManager = new TeamManager();
+        this.initializationProgressBar = new GameInitializationProgressBar();
 
         this.matchSettings = HuntedMatchSettings.defaults();
         this.currentMatchState = MatchState.ENDED;
@@ -101,6 +105,8 @@ public class GameManager implements Listener
         }
 
         ServerUtils.broadcastMessage(this.plugin, Component.text("Starting a game of Hunted...", NamedTextColor.GREEN));
+
+        this.initializationProgressBar.update(this.initializationState);
 
         // Notify the game mode that are we performing initialization.
         this.activeGameMode.onPreStart();
@@ -184,6 +190,8 @@ public class GameManager implements Listener
             this.initializationState = GameInitializationState.INITIALIZING_WORLD;
         }
 
+        this.initializationProgressBar.update(this.initializationState);
+
         this.activeGameWorld = new GameWorld(String.format("huntedGameWorld_active_%s", UUID.randomUUID()));
         this.activeGameWorld.create();
     }
@@ -199,6 +207,8 @@ public class GameManager implements Listener
         {
             this.initializationState = GameInitializationState.SCANNING_BIOMES;
         }
+
+        this.initializationProgressBar.update(this.initializationState);
 
         World gameWorldBukkitHandle = this.activeGameWorld.getBukkitWorld(World.Environment.NORMAL);
 
@@ -218,6 +228,8 @@ public class GameManager implements Listener
         {
             this.initializationState = GameInitializationState.SELECTING_SPAWN_BIOMES;
         }
+
+        this.initializationProgressBar.update(this.initializationState);
 
         HuntedPlugin.LOGGER.info("Determining team spawn biomes...");
 
@@ -244,6 +256,8 @@ public class GameManager implements Listener
                 this.initializationState = GameInitializationState.PREPARING_PLAYERS;
             }
 
+            this.initializationProgressBar.update(this.initializationState);
+
             this.transportPlayersToGameWorld(biomeSelectionResult);
             this.waitUntilAllPlayersAreReady();
         });
@@ -257,21 +271,26 @@ public class GameManager implements Listener
     {
         HuntedPlugin.LOGGER.info("Transporting players to game world...");
 
-        List<Player> hunters = Teams.HUNTERS.getHandle().getMembers();
-        List<Player> survivors = Teams.SURVIVORS.getHandle().getMembers();
-        List<Player> spectators = Teams.SURVIVORS.getHandle().getMembers();
-        ThreadLocalRandom threadLocalRandom = ThreadLocalRandom.current();
-        Location hunterSpawnLocation = biomeSelectionResult.hunterSpawnLocation();
-        Location survivorSpawnLocation = biomeSelectionResult.survivorSpawnLocation();
+        Bukkit.getScheduler().runTaskLater(this.plugin, () ->
+        {
+            List<Player> hunters = Teams.HUNTERS.getHandle().getMembers();
+            List<Player> survivors = Teams.SURVIVORS.getHandle().getMembers();
+            List<Player> spectators = Teams.SURVIVORS.getHandle().getMembers();
+            ThreadLocalRandom threadLocalRandom = ThreadLocalRandom.current();
+            Location hunterSpawnLocation = biomeSelectionResult.hunterSpawnLocation();
+            Location survivorSpawnLocation = biomeSelectionResult.survivorSpawnLocation();
 
-        // Add an offset to the spawn locations so that players don't all spawn on the same block.
-        // This is also done for the survivors, but not the spectators.
-        this.teleportPlayersWithRandomOffset(hunters, hunterSpawnLocation, threadLocalRandom);
-        this.teleportPlayersWithRandomOffset(survivors, survivorSpawnLocation, threadLocalRandom);
+            // Add an offset to the spawn locations so that players don't all spawn on the same block.
+            // This is also done for the survivors, but not the spectators.
+            this.teleportPlayersWithRandomOffset(hunters, hunterSpawnLocation, threadLocalRandom);
+            this.teleportPlayersWithRandomOffset(survivors, survivorSpawnLocation, threadLocalRandom);
 
-        // Randomly teleport spectators to either team with no random offset
-        for (Player spectator : spectators)
-            this.activeGameWorld.teleportPlayer(spectator, threadLocalRandom.nextBoolean() ? hunterSpawnLocation : survivorSpawnLocation);
+            // Randomly teleport spectators to either team with no random offset
+            for (Player spectator : spectators)
+                this.activeGameWorld.teleportPlayer(spectator, threadLocalRandom.nextBoolean() ? hunterSpawnLocation : survivorSpawnLocation);
+
+            this.initializationProgressBar.hide();
+        }, 100L);
     }
 
     private void teleportPlayersWithRandomOffset(List<Player> players, Location baseLocation, ThreadLocalRandom random)
@@ -380,6 +399,10 @@ public class GameManager implements Listener
             this.activeGameMode.onEnd();
             this.activeGameMode = null;
         }
+
+        HuntedGameEndEvent huntedGameEndEvent = new HuntedGameEndEvent(Component.text("Game Initialization Failed!", NamedTextColor.GOLD)
+                .decorate(TextDecoration.BOLD), GameEndReason.FAILED_INITIALIZATION);
+        huntedGameEndEvent.callEvent();
 
         if (this.gameTickTask != null)
             this.gameTickTask = null;
